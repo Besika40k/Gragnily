@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import style from "./BookItem.module.css";
-import Color from "color-thief-react";
+import { FastAverageColor } from "fast-average-color";
 import { Link } from "react-router-dom";
 const SvgItem = ({ color, imageUrl }) => {
   return (
@@ -33,18 +33,42 @@ const SvgItem = ({ color, imageUrl }) => {
   );
 };
 
+const useDominantColor = (src) => {
+  const [state, setState] = useState({ data: null, loading: true, error: null });
+
+  useEffect(() => {
+    if (!src) return;
+    let cancelled = false;
+    const fac = new FastAverageColor();
+    setState({ data: null, loading: true, error: null });
+    fac
+      .getColorAsync(src, { algorithm: "dominant", crossOrigin: "anonymous" })
+      .then((color) => {
+        if (!cancelled) setState({ data: color.hex, loading: false, error: null });
+      })
+      .catch((error) => {
+        if (!cancelled) setState({ data: null, loading: false, error });
+      });
+    return () => {
+      cancelled = true;
+      fac.destroy();
+    };
+  }, [src]);
+
+  return state;
+};
+
 const BookItem = ({ name, imgUrl, bookID }) => {
+  const { data, loading, error } = useDominantColor(imgUrl);
   return (
     <Link style={{ textDecoration: "none" }} to={`/books/:${bookID}`}>
       <div className={style.bookItem}>
         <div className={style.bookTopDiv}>
-          <Color src={imgUrl} crossOrigin="anonymous" format="hex">
-            {({ data, loading, error }) => {
-              if (loading) return undefined;
-              if (error) return <p>Error loading color</p>;
-              return <SvgItem color={data} imageUrl={imgUrl} />;
-            }}
-          </Color>
+          {loading ? null : error ? (
+            <p>Error loading color</p>
+          ) : (
+            <SvgItem color={data} imageUrl={imgUrl} />
+          )}
         </div>
         <h3>{name}</h3>
       </div>
